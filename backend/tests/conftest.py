@@ -8,7 +8,8 @@ from uuid import uuid4
 import pytest
 
 from fastapi.testclient import TestClient
-from sqlalchemy import text
+from sqlalchemy import delete, select, text
+from app.models import IdempotencyKey, InventoryLog, Order, OrderItem, Product
 
 from app.main import app
 from app.database import engine, SessionLocal
@@ -46,11 +47,21 @@ def client():
 
 
 @pytest.fixture
-def customer(client):
+def customer(client, records):
+    return register_customer(client, records)
+
+
+@pytest.fixture
+def second_customer(client, records):
+    return register_customer(client, records)
+
+
+def register_customer(client, records):
 
     unique_id = uuid4().hex
 
     email = f"customer_{unique_id}@example.com"
+    records["emails"].append(email)
 
     response = client.post(
         "/api/v1/auth/register",
@@ -61,7 +72,7 @@ def customer(client):
         }
     )
 
-    assert response.status_code == 201, response.text
+    assert response.status_code == 201
 
     user = response.json()
 
@@ -87,11 +98,12 @@ def customer(client):
 
 
 @pytest.fixture
-def admin(client):
+def admin(client, records):
 
     unique_id = uuid4().hex
 
     email = f"admin_{unique_id}@example.com"
+    records["emails"].append(email)
 
     with SessionLocal() as db:
 
@@ -116,7 +128,7 @@ def admin(client):
         }
     )
 
-    assert response.status_code == 200, response.text
+    assert response.status_code == 200
 
     token = response.json()["access_token"]
 
@@ -130,12 +142,13 @@ def admin(client):
 
 
 @pytest.fixture
-def product_factory(client, admin):
+def product_factory(client, admin, records):
 
     def create_product(stock=10, price="100.00"):
 
         unique_id = uuid4().hex
 
+        records["products"].append(f"Test Product {unique_id}")
         response = client.post(
             "/api/v1/products",
             headers=admin["headers"],
@@ -148,8 +161,32 @@ def product_factory(client, admin):
             }
         )
 
-        assert response.status_code == 201, response.text
+        assert response.status_code == 201
 
         return response.json()
 
     return create_product
+
+
+@pytest.fixture
+def records(verify_test_database):
+    # Register UUID names before API calls so partial setup also gets cleaned.
+    owned = {"emails": [], "products": []}
+    yield owned
+    with SessionLocal.begin() as db:
+        if db.scalar(text("SELECT current_database()")) != "smartcommerce_test":
+            pytest.exit("Refusing cleanup on unexpected database")
+        users = select(User.id).where(User.email.in_(owned["emails"]))
+        products = select(Product.id).where(Product.name.in_(owned["products"]))
+        orders = select(Order.id).where(Order.user_id.in_(users))
+        for model, condition in (
+            (IdempotencyKey, IdempotencyKey.user_id.in_(users)),
+            (OrderItem, OrderItem.order_id.in_(orders)),
+            (Order, Order.user_id.in_(users)),
+            (InventoryLog, InventoryLog.product_id.in_(products)),
+            (Product, Product.id.in_(products)),
+            (User, User.id.in_(users)),
+        ):
+            db.execute(delete(model).where(condition).execution_options(synchronize_session=False))
+        assert db.scalar(users) is None
+        assert db.scalar(products) is None

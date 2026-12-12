@@ -13,6 +13,7 @@ from app.main import app
 def test_concurrent_orders_prevent_overselling(
     client,
     customer,
+    second_customer,
     product_factory
 ):
 
@@ -23,36 +24,7 @@ def test_concurrent_orders_prevent_overselling(
 
     product_id = product["id"]
 
-    # Register a second customer
-    email = f"customer_{uuid4().hex}@example.com"
-    password = "SmartCommerce@Test123"
-
-    registration = client.post(
-        "/api/v1/auth/register",
-        json={
-            "name": "Second Customer",
-            "email": email,
-            "password": password
-        }
-    )
-
-    assert registration.status_code == 201
-
-    login = client.post(
-        "/api/v1/auth/login",
-        data={
-            "username": email,
-            "password": password
-        }
-    )
-
-    assert login.status_code == 200
-
-    second_token = login.json()["access_token"]
-
-    second_headers = {
-        "Authorization": f"Bearer {second_token}"
-    }
+    second_headers = second_customer["headers"]
 
     barrier = Barrier(2, timeout=30)
 

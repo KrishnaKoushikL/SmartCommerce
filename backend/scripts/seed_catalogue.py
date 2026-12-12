@@ -51,7 +51,8 @@ def seed(db):
                 continue
             image = next((url for word, url in (
                 ("Mouse", "/mouse.svg"), ("Keyboard", "/keyboard.svg"),
-                ("Headphones", "/audio.svg")) if word in name), None)
+                ("Headphones", "/audio.svg")) if word in name),
+                "/" + name.lower().replace(" ", "-") + ".svg")
             product = Product(name=name, category=category, description=description,
                               price=Decimal(price), stock_quantity=12, image_url=image)
             db.add(product)

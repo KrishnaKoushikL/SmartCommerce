@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 
 from app.routers import (
+    analytics, catalogue,
     auth,
     products,
     inventory,
@@ -33,6 +34,8 @@ app.add_middleware(
 )
 
 
+app.include_router(catalogue.router)
+app.include_router(analytics.router)
 app.include_router(auth.router)
 app.include_router(products.router)
 app.include_router(inventory.router)

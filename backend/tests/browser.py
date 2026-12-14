@@ -50,6 +50,10 @@ def test_browser(records, admin, client, browser):
     title = f"Desk lamp {suffix}"
     records["products"].append(title)
     with socket.socket() as sock:
+        # Linux retains recently closed connections in TIME_WAIT between engines.
+        # Set this before every bind, including the first. Do not use SO_REUSEPORT.
+        if os.name == "posix":
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind(("127.0.0.1", 18000))
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="error"))
         thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)

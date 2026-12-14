@@ -61,7 +61,7 @@ def register_user(
         raise HTTPException(
             status_code=409,
             detail="Unable to register user"
-        )
+        ) from None
 
 
 def authenticate_user(

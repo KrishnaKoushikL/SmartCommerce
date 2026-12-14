@@ -14,6 +14,13 @@ function Chart({ title, data, sales, color }) {
   return (
     <section className="panel">
       <h3>{title}</h3>
+      <ul className="sr-only" aria-label={title}>
+        {data.map(({ name, value }) => (
+          <li key={name}>
+            {name}: {sales ? money(value) : value}
+          </li>
+        ))}
+      </ul>
       {data.length ? (
         <ResponsiveContainer width="100%" height={220}>
           <BarChart

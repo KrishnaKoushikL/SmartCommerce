@@ -92,6 +92,7 @@ def create_order(
 def list_my_orders(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    search: str | None = Query(None, max_length=150),
     order_status: OrderStatus | None = Query(
         None,
         alias="status"
@@ -105,6 +106,7 @@ def list_my_orders(
         page=page,
         page_size=page_size,
         user_id=current_user.id,
+        search=search,
         status=order_status
     )
 
@@ -116,6 +118,7 @@ def list_my_orders(
 def list_all_orders(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
+    search: str | None = Query(None, max_length=150),
     order_status: OrderStatus | None = Query(
         None,
         alias="status"
@@ -128,6 +131,7 @@ def list_all_orders(
         db=db,
         page=page,
         page_size=page_size,
+        search=search,
         status=order_status
     )
 

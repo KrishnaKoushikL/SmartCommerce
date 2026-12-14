@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String, Text,
+    Column, Integer, String, Text, Computed, Index, UniqueConstraint,
     Numeric, Boolean, DateTime,
     CheckConstraint, func
 )
@@ -12,6 +12,7 @@ class Product(Base):
     __tablename__ = "products"
 
     __table_args__ = (
+        UniqueConstraint("sku", name="uq_products_sku"),
         CheckConstraint(
             "price >= 0",
             name="check_product_price"
@@ -26,6 +27,8 @@ class Product(Base):
         Integer,
         primary_key=True
     )
+
+    sku = Column(String(24), Computed("'SC-' || id::text", persisted=True), nullable=False)
 
     name = Column(
         String(150),
@@ -72,3 +75,6 @@ class Product(Base):
         onupdate=func.now(),
         nullable=False
     )
+
+Index("ix_products_active_category_page", func.lower(Product.category), Product.id,
+      postgresql_where=Product.is_active.is_(True))

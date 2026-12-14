@@ -3,6 +3,7 @@ import json
 
 from decimal import Decimal
 from math import ceil
+from app import catalogue_cache
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -33,7 +34,7 @@ def generate_request_hash(data: OrderCreate):
 
     items = sorted(
         [
-            item.model_dump()
+            item.model_dump(mode="json", exclude_none=True)
             for item in data.items
         ],
         key=lambda item: item["product_id"]
@@ -52,13 +53,11 @@ def generate_request_hash(data: OrderCreate):
 
 def build_order_response(
     db: Session,
-    order
+    order,
+    items=None
 ):
-
-    items = order_repository.get_order_items(
-        db,
-        order.id
-    )
+    if items is None:
+        items = order_repository.get_order_items(db, order.id)
 
     return {
         "id": order.id,
@@ -70,6 +69,7 @@ def build_order_response(
             {
                 "id": item.id,
                 "product_id": item.product_id,
+                "product_name": item.product_name,
                 "quantity": item.quantity,
                 "unit_price": item.unit_price,
                 "subtotal": (
@@ -189,6 +189,9 @@ def create_order(
                     )
                 )
 
+            if item.expected_price is not None and item.expected_price != product.price:
+                raise HTTPException(status_code=409, detail=f"Price changed for {product.name}. Review cart.")
+
             if product.stock_quantity < item.quantity:
 
                 raise HTTPException(
@@ -231,6 +234,7 @@ def create_order(
                 order_id=order.id,
                 product_id=product.id,
                 quantity=item.quantity,
+                product_name=product.name,
                 unit_price=product.price
             )
 
@@ -259,6 +263,7 @@ def create_order(
         # Commit all operations together
 
         db.commit()
+        catalogue_cache.invalidate()
 
         return response
 
@@ -298,7 +303,8 @@ def list_orders(
     page: int,
     page_size: int,
     user_id: int | None = None,
-    status: str | None = None
+    status: str | None = None,
+    search: str | None = None
 ):
 
     orders, total = order_repository.get_orders(
@@ -306,12 +312,14 @@ def list_orders(
         page=page,
         page_size=page_size,
         user_id=user_id,
-        status=status
+        status=status,
+        search=search
     )
+    groups = order_repository.items_by_order(db, orders)
 
     return {
         "items": [
-            build_order_response(db, order)
+            build_order_response(db, order, groups[order.id])
             for order in orders
         ],
         "total": total,
@@ -424,6 +432,7 @@ def cancel_order(
         )
 
         db.commit()
+        catalogue_cache.invalidate()
 
         return {
             "message": "Order cancelled successfully",
@@ -504,6 +513,7 @@ def update_order_status(
         )
 
         db.commit()
+        catalogue_cache.invalidate()
 
         return response
 

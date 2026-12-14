@@ -20,8 +20,10 @@ if APP_ENV == "test":
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
-    pool_size=3,
-    max_overflow=2,
+    pool_size=settings.POOL_SIZE,
+    max_overflow=settings.POOL_OVERFLOW,
+    pool_timeout=settings.POOL_TIMEOUT,
+    hide_parameters=True,
     pool_recycle=300
 )
 

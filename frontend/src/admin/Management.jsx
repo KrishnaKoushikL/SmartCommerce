@@ -199,6 +199,7 @@ export function Products() {
               columns={[
                 "ID",
                 "Product",
+                "SKU",
                 "Category",
                 "Price",
                 "Stock",
@@ -208,6 +209,7 @@ export function Products() {
               render={(p) => [
                 p.id,
                 p.name,
+                p.sku,
                 p.category,
                 money(p.price),
                 <b key="stock" className={p.stock_quantity <= 5 ? "warn" : ""}>

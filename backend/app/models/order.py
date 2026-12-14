@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, String,
+    Column, Integer, String, Index,
     Numeric, ForeignKey, DateTime,
     CheckConstraint, func
 )
@@ -12,6 +12,8 @@ class Order(Base):
     __tablename__ = "orders"
 
     __table_args__ = (
+        Index("ix_orders_user_page", "user_id", "id"),
+        Index("ix_orders_status_page", "status", "id"),
         CheckConstraint(
             "total_amount >= 0",
             name="check_order_total"

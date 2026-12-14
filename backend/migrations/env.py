@@ -1,10 +1,12 @@
+from contextlib import nullcontext
 from logging.config import fileConfig
 
 from alembic import context
 
 from app.database import Base, engine
+from app.config import APP_ENV, DEMO_DATABASE
 
-import app.models
+import app.models  # noqa: F401 - register all mappings for Alembic
 
 
 config = context.config
@@ -32,7 +34,8 @@ def run_migrations_offline():
 
 def run_migrations_online():
 
-    with engine.connect() as connection:
+    supplied = config.attributes.get("connection")
+    with (nullcontext(supplied) if supplied is not None else engine.connect()) as connection:
 
         context.configure(
             connection=connection,
@@ -41,6 +44,11 @@ def run_migrations_online():
         )
 
         with context.begin_transaction():
+            if APP_ENV in {"test", "production"}:
+                target = connection.exec_driver_sql("SELECT current_database()").scalar_one()
+                expected = "smartcommerce_test" if APP_ENV == "test" else DEMO_DATABASE
+                if target != expected:
+                    raise RuntimeError("Unsafe migration target")
             context.run_migrations()
 
 

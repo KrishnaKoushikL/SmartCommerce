@@ -1,5 +1,6 @@
-"""Explicit browser test. Build frontend first, then pytest tests/browser.py."""
+"""Build a fresh loopback bundle once per browser test session."""
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -7,13 +8,28 @@ from threading import Thread
 import time
 from uuid import uuid4
 
+import pytest
 import uvicorn
 
 from app.main import app
 from tests.conftest import TEST_PASSWORD
 
+FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 
-def test_browser(records, admin, client):
+
+@pytest.fixture(scope="module", autouse=True)
+def browser_bundle():
+    subprocess.run(
+        ["node", "node_modules/vite/bin/vite.js", "build", "--mode", "test",
+         "--outDir", "dist/test"],
+        cwd=FRONTEND, check=True, timeout=120,
+        env={**os.environ, "VITE_API_URL": "http://127.0.0.1:18000/api/v1"},
+    )
+    assert (FRONTEND / "dist/test/index.html").is_file()
+
+
+@pytest.mark.parametrize("browser", ["chrome", "firefox", "webkit"])
+def test_browser(records, admin, client, browser):
     suffix = uuid4().hex
     email = f"shopper_{suffix}@example.com"
     records["emails"].append(email)
@@ -34,7 +50,7 @@ def test_browser(records, admin, client):
     title = f"Desk lamp {suffix}"
     records["products"].append(title)
     with socket.socket() as sock:
-        sock.bind(("127.0.0.1", 8000))
+        sock.bind(("127.0.0.1", 18000))
         server = uvicorn.Server(uvicorn.Config(app, access_log=False, log_level="error"))
         thread = Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
         thread.start()
@@ -44,8 +60,8 @@ def test_browser(records, admin, client):
                     break
                 time.sleep(.1)
             assert server.started
-            subprocess.run(["node", "tests/browser.mjs"], check=True, timeout=240,
-                           cwd=Path(__file__).resolve().parents[2] / "frontend",
+            subprocess.run(["node", "tests/browser.mjs", browser], check=True, timeout=240,
+                           cwd=FRONTEND,
                            input=json.dumps(dict(email=email, admin=admin["email"],
                                                  password=TEST_PASSWORD, product=product,
                                                  title=title)), text=True)

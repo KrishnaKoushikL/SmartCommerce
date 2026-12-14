@@ -1,4 +1,5 @@
-from sqlalchemy import select, func
+from app.repositories.pagination import fetch_page
+from sqlalchemy import select, or_
 from sqlalchemy.orm import Session
 
 from app.models.order import Order
@@ -60,13 +61,15 @@ def create_order_item(
     order_id: int,
     product_id: int,
     quantity: int,
-    unit_price
+    unit_price,
+    product_name: str
 ):
 
     order_item = OrderItem(
         order_id=order_id,
         product_id=product_id,
         quantity=quantity,
+        product_name=product_name,
         unit_price=unit_price
     )
 
@@ -123,7 +126,8 @@ def get_orders(
     page: int = 1,
     page_size: int = 10,
     user_id: int | None = None,
-    status: str | None = None
+    status: str | None = None,
+    search: str | None = None
 ):
 
     filters = []
@@ -140,24 +144,18 @@ def get_orders(
             Order.status == status
         )
 
-    count_statement = (
-        select(func.count(Order.id))
-        .where(*filters)
-    )
+    term = (search or "").strip()
+    if term:
+        match = select(OrderItem.id).where(
+            OrderItem.order_id == Order.id,
+            OrderItem.product_name.icontains(term, autoescape=True)
+        ).exists()
+        number = term.removeprefix("#")
+        if number.isascii() and number.isdecimal() and int(number) <= 2147483647:
+            match = or_(Order.id == int(number), match)
+        filters.append(match)
 
-    total = db.scalar(count_statement) or 0
-
-    statement = (
-        select(Order)
-        .where(*filters)
-        .order_by(Order.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    )
-
-    orders = db.scalars(statement).all()
-
-    return orders, total
+    return fetch_page(db, Order, filters, page, page_size)
 
 
 def update_order_status(
@@ -171,3 +169,13 @@ def update_order_status(
     db.flush()
 
     return order
+
+def items_by_order(db, orders):
+    groups = {order.id: [] for order in orders}
+    if groups:
+        statement = select(OrderItem).where(
+            OrderItem.order_id.in_(list(groups))
+        ).order_by(OrderItem.id)
+        for item in db.scalars(statement):
+            groups[item.order_id].append(item)
+    return groups

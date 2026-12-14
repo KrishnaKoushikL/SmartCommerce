@@ -1,0 +1,7 @@
+# Dependency and build audit | 12 December 2026
+
+- npm audit reported zero known vulnerabilities in the frontend dependency tree, including development dependencies. pip-audit --local reported no known vulnerabilities for packages installed in backend/venv. pip check found no broken requirements. These results depend on the advisory databases available at execution time.
+- Starlette 1.10.0's installed TestClient prefers HTTPX2 and warns on its fallback. Added httpx2 2.18.1 and retained httpx 0.29.0 for compatibility. Ruff 0.17.7 and pip-audit 2.10.1 are pinned separately in requirements-qa.txt.
+- Vitest and the V8 provider use matching versions. React Testing Library, user-event, jest-dom and jsdom are development-only. Browser binaries and the temporary PostgreSQL distribution are separate test tools outside the application dependency audit.
+- Ruff checks Python errors, undefined and unused names, and Bugbear findings. FastAPI dependency factories are explicitly recognized. Oxlint covers the frontend. Identified exception chaining and strict zip issues were corrected. Alembic model registration is intentional.
+- Vite 8.4.2 production build passed in 379 ms. CSS 11.88 kB (3.84 kB gzip), entry JS 352.57 kB (114.65 kB gzip), lazy dashboard JS 418.92 kB (119.44 kB gzip). Chart code stays behind the administrator route. A separate test preview was built in 376 ms. Build durations are local observations.

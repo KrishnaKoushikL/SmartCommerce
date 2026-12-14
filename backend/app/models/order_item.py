@@ -1,5 +1,5 @@
 from sqlalchemy import (
-    Column, Integer, Numeric,
+    Column, Integer, Numeric, String,
     ForeignKey, CheckConstraint,
     UniqueConstraint
 )
@@ -45,6 +45,8 @@ class OrderItem(Base):
         nullable=False,
         index=True
     )
+
+    product_name = Column(String(150), nullable=False)
 
     quantity = Column(
         Integer,

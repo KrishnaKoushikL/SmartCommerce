@@ -1,0 +1,16 @@
+**
+!requirements.txt
+!alembic.ini
+!app/
+!app/**
+!migrations/
+!migrations/**
+!scripts/
+scripts/**
+!scripts/__init__.py
+!scripts/create_admin.py
+**/__pycache__/
+**/*.pyc
+**/.env*
+**/*.pem
+**/*.key

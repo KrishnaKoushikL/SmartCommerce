@@ -18,6 +18,7 @@ from app.schemas.product import (
 )
 
 from app.services import product_service
+from app import catalogue_cache
 
 
 router = APIRouter(
@@ -55,12 +56,9 @@ def list_products(
     db: Session = Depends(get_db)
 ):
 
-    return product_service.list_products(
-        db=db,
-        page=page,
-        page_size=page_size,
-        search=search,
-        category=category
+    return catalogue_cache.page(
+        (page, page_size, search, category),
+        lambda: product_service.list_products(db, page, page_size, search, category)
     )
 
 

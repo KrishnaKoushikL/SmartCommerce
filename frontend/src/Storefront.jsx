@@ -181,6 +181,7 @@ export function Detail() {
             <div className="stack">
               <small>{p.category}</small>
               <h1>{p.name}</h1>
+              <small>SKU {p.sku}</small>
               <h2>{money(p.price)}</h2>
               <p>{p.description}</p>
               <p>{p.stock_quantity} available</p>

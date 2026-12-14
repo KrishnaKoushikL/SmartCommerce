@@ -1,0 +1,57 @@
+name: smartcommerce
+
+x-backend: &backend
+  build:
+    context: ./backend
+  environment:
+    APP_ENV: local
+    DATABASE_URL: postgresql+psycopg://commerce:${SC_DB_PASSWORD:?Generate a local password}@db:5432/${SC_DB_NAME:-smartcommerce_local}
+    SECRET_KEY: ${SC_SECRET_KEY:?Generate a local signing key}
+  security_opt:
+    - no-new-privileges:true
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: commerce
+      POSTGRES_PASSWORD: ${SC_DB_PASSWORD:?Generate a local password}
+      POSTGRES_DB: ${SC_DB_NAME:-smartcommerce_local}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *backend
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python", "-m", "alembic", "upgrade", "head"]
+    healthcheck:
+      disable: true
+    restart: "no"
+
+  api:
+    <<: *backend
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    init: true
+
+  web:
+    build:
+      context: ./frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${SC_WEB_PORT:-8080}:8080"
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  pgdata:

@@ -12,7 +12,8 @@ from pydantic import (
 
 class OrderItemCreate(BaseModel):
 
-    product_id: int = Field(gt=0)
+    product_id: int = Field(gt=0, le=2147483647)
+    expected_price: Decimal | None = Field(default=None, ge=0, max_digits=12, decimal_places=2)
 
     quantity: int = Field(
         gt=0,
@@ -56,6 +57,7 @@ class OrderItemResponse(BaseModel):
 
     id: int
     product_id: int
+    product_name: str
     quantity: int
     unit_price: Decimal
     subtotal: Decimal

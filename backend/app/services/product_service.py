@@ -1,4 +1,5 @@
 from math import ceil
+from app import catalogue_cache
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -36,6 +37,7 @@ def create_product(
             )
 
         db.commit()
+        catalogue_cache.invalidate()
         db.refresh(product)
 
         return product
@@ -132,6 +134,7 @@ def update_product(
         )
 
         db.commit()
+        catalogue_cache.invalidate()
         db.refresh(product)
 
         return product
@@ -168,6 +171,7 @@ def delete_product(
         )
 
         db.commit()
+        catalogue_cache.invalidate()
 
         return {
             "message": "Product deleted successfully",

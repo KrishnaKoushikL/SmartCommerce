@@ -1,4 +1,5 @@
 from math import ceil
+from app import catalogue_cache
 
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
@@ -55,6 +56,7 @@ def restock_product(
         )
 
         db.commit()
+        catalogue_cache.invalidate()
 
         return {
             "message": "Product restocked successfully",

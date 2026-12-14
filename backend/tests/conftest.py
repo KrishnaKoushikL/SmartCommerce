@@ -42,7 +42,8 @@ def verify_test_database():
 @pytest.fixture
 def client():
 
-    with TestClient(app) as test_client:
+    # Keep one rate-limit identity per test, independent of suite speed.
+    with TestClient(app, client=(f"test-{uuid4().hex}", 50000)) as test_client:
         yield test_client
 
 

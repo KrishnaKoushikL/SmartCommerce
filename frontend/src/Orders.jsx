@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Link,
   useParams,
@@ -20,13 +20,45 @@ export function Cart({ checkout }) {
     lock = useRef(false);
   const key = "sc.retry." + user?.id;
   const payload = items
-    .map(({ id, quantity }) => ({ product_id: id, quantity }))
+    .map(({ id, quantity, price }) => ({
+      product_id: id,
+      quantity,
+      expected_price: price,
+    }))
     .sort((a, b) => a.product_id - b.product_id);
   const pending = JSON.parse(localStorage.getItem(key) || "null");
   const same =
-    pending && JSON.stringify(pending.items) === JSON.stringify(payload);
+    pending &&
+    (JSON.stringify(pending.items) === JSON.stringify(payload) ||
+      JSON.stringify(pending.items) ===
+        JSON.stringify(
+          payload.map(({ product_id, quantity }) => ({ product_id, quantity })),
+        ));
+  const body = JSON.stringify(payload);
+  const [preview, show] = useState(null);
+  const [revision, recheck] = useState(0);
+  const current =
+    preview?.body === body && preview.revision === revision ? preview : null;
+  useEffect(() => {
+    if (body === "[]" || same) return;
+    const controller = new AbortController();
+    api
+      .post(
+        "/cart/validate",
+        { items: JSON.parse(body) },
+        { signal: controller.signal },
+      )
+      .then(({ data }) => show({ ...data, body, revision }))
+      .catch((e) => {
+        if (!controller.signal.aborted)
+          show({ body, revision, error: message(e) });
+      });
+    return () => controller.abort();
+  }, [body, revision, same]);
+  const blocked = !same && !current?.valid;
+
   async function place() {
-    if (lock.current) return;
+    if (lock.current || blocked) return;
     lock.current = true;
     wait(true);
     set("");
@@ -35,7 +67,7 @@ export function Cart({ checkout }) {
         items: payload,
         key: crypto.randomUUID(),
       };
-      if (JSON.stringify(attempt.items) !== JSON.stringify(payload))
+      if (!same && JSON.stringify(attempt.items) !== JSON.stringify(payload))
         throw Error("Check order history before starting another checkout.");
       localStorage.setItem(key, JSON.stringify(attempt));
       const { data } = await api.post(
@@ -47,8 +79,10 @@ export function Cart({ checkout }) {
       localStorage.removeItem(key);
       go("/orders/" + data.id, { replace: true, state: { placed: true } });
     } catch (e) {
-      if ([400, 404, 409, 422].includes(e.response?.status))
+      if ([400, 404, 409, 422].includes(e.response?.status)) {
         localStorage.removeItem(key);
+        recheck((x) => x + 1);
+      }
       set(e.isAxiosError ? message(e) : e.message);
     } finally {
       lock.current = false;
@@ -142,10 +176,53 @@ export function Cart({ checkout }) {
               Demo checkout · No payment or delivery. The server confirms
               current prices and stock on submission.
             </p>
+            {!same && !current && (
+              <p role="status">Checking stock and prices...</p>
+            )}
+            {!same && current?.error && (
+              <div role="alert">
+                {current.error}
+                <button onClick={() => recheck((x) => x + 1)}>
+                  Retry validation
+                </button>
+              </div>
+            )}
+            {!same &&
+              current?.items
+                ?.filter((line) => line.issue)
+                .map((line) => {
+                  const item = items.find((i) => i.id === line.id);
+                  return (
+                    <div key={line.id} role="alert">
+                      {item.name}: {line.issue}. {line.stock_quantity}{" "}
+                      available.
+                      {!checkout && line.stock_quantity > 0 && (
+                        <button
+                          onClick={() =>
+                            change(
+                              {
+                                ...item,
+                                price: line.price,
+                                stock_quantity: line.stock_quantity,
+                              },
+                              Math.min(item.quantity, line.stock_quantity),
+                            )
+                          }
+                        >
+                          Use {money(line.price)} x{" "}
+                          {Math.min(item.quantity, line.stock_quantity)}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
             {error && <p role="alert">{error}</p>}
             {checkout ? (
               <>
-                <button disabled={busy || !!(pending && !same)} onClick={place}>
+                <button
+                  disabled={busy || blocked || !!(pending && !same)}
+                  onClick={place}
+                >
                   {busy
                     ? "Submitting…"
                     : same
@@ -180,8 +257,14 @@ export function Profile() {
 }
 
 export function OrderList({ admin }) {
-  const [params, set] = useSearchParams(),
-    [search, type] = useState("");
+  const [params, set] = useSearchParams();
+  function filter(field, value) {
+    const next = new URLSearchParams(params);
+    next.delete("page");
+    if (value) next.set(field, value);
+    else next.delete(field);
+    set(next);
+  }
   const query = useData(
     (admin ? "/orders/admin/all" : "/orders") + "?" + params,
   );
@@ -192,25 +275,37 @@ export function OrderList({ admin }) {
         <select
           aria-label="Order status"
           value={params.get("status") || ""}
-          onChange={(e) =>
-            set(e.target.value ? { status: e.target.value } : {})
-          }
+          onChange={(e) => filter("status", e.target.value)}
         >
           <option value="">All statuses</option>
           {statuses.map((s) => (
             <option key={s}>{s}</option>
           ))}
         </select>
-        <input
-          aria-label="Find order on page"
-          placeholder="Find order ID on this page"
-          value={search}
-          onChange={(e) => type(e.target.value)}
-        />
+        <form
+          key={params.toString()}
+          className="filters"
+          onSubmit={(e) => {
+            e.preventDefault();
+            filter("search", e.currentTarget.elements.term.value.trim());
+          }}
+        >
+          <input
+            aria-label="Search orders"
+            placeholder="Order ID or product name"
+            name="term"
+            maxLength={150}
+            defaultValue={params.get("search") || ""}
+          />
+          <button>Search orders</button>
+          <button type="button" className="quiet" onClick={() => set({})}>
+            Reset
+          </button>
+        </form>
       </div>
       <Load query={query}>
         {(d) => {
-          const rows = d.items.filter((o) => String(o.id).includes(search));
+          const rows = d.items;
           return (
             <>
               {rows.length ? (
@@ -298,7 +393,7 @@ export function OrderDetail({ admin }) {
               {o.items.map((i) => (
                 <div className="row between" key={i.id}>
                   <Link className="link" to={"/products/" + i.product_id}>
-                    Product #{i.product_id}
+                    {i.product_name} (#{i.product_id})
                   </Link>
                   <span>
                     {money(i.unit_price)} × {i.quantity}

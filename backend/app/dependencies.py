@@ -44,7 +44,7 @@ def get_current_user(
         TypeError
     ):
 
-        raise credentials_exception
+        raise credentials_exception from None
 
     user = get_user_by_id(db, user_id)
 

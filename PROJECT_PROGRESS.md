@@ -110,3 +110,139 @@ Set-Location ../backend
 - Created API_DOCUMENTATION.md, backend/app/routers/{analytics,catalogue}.py, backend/scripts/seed_catalogue.py, backend/tests/{test_analytics,browser}.py, frontend/tests/browser.mjs, frontend/src/{api,context}.js, frontend/src/{Auth,Layouts,Orders,Providers,Storefront,UI}.jsx, frontend/src/admin/{Dashboard,Management}.jsx, frontend/public/{audio,keyboard,mark,mouse}.svg and four PNGs under docs/screenshots.
 
 Final backend verification passed all 13 tests (12 preserved and one new) in 99.69s, with 619 of 700 statements covered (88%) and 90% order service coverage. Both new endpoints were exercised. No migrations, development seeding, environment edits, external deployment or push. Phase 9 complete. Awaiting approval for Phase 10.
+
+## Phase 10 | Baseline
+Branch feature/complete-smartcommerce. Preserving the existing seed and image changes. scripts/benchmark.py uses one checked test session, 12 disposable products and single-line orders, page size 10, one warmup and seven timed reads per service. Rollback discards benchmark rows. Counts exclude setup, API authentication, pool checkout and rendering.
+
+Baseline on revision 3e4284335145 measured 12 statements and 1640.2 ms median for orders, 2 statements and 203.1 ms for catalogue. Added Alembic 10c0a1010001. SKUs derive from immutable product IDs. Existing line names use migration-time names because earlier renames cannot be reconstructed. Retain existing indexes until representative production plans justify removal.
+
+### Query milestone
+Test migration passed. First post-migration run measured 2 order statements (205.0 ms median) and 1 catalogue statement (107.0 ms). A window total shares the page query, with one count fallback for empty non-first pages. Order lines load in one bounded IN query. New indexes cover user/ID, status/ID and active lower(category)/ID. Search filters precede pagination and retain user scope. Added optional 30-second page caching, per-process request limits, structured request events and bounded pool checkout.
+
+### Cart and integration milestone
+Added live batch cart validation and optional expected_price revalidation while locked. An unresolved retry bypasses the preview and preserves the original request. Customer and admin order search is server-side by ID or snapshot name. Browser harness uses test-only ports 15173 and 18000. Lint and production builds passed, as did three targeted idempotency and rollback tests. Development migration approved only after successful checks. Added cache, rate limiting, snapshot, cart and bounded purchase tests.
+
+### Regression and migration rehearsal
+17 backend tests passed in 204.86s with 94% statement coverage (814/865) and order service 90%. Chrome journey passed in 52.98s. One Starlette HTTPX deprecation warning persists. Oxlint passed. Production Vite build 521ms, isolated browser build 402ms. Four workers placed eight single-unit requests against three units in 5.22s. Exactly three 201s and five expected 409s, final stock zero and audit deltas verified. Median request 2123.5ms, maximum 4081.6ms, including database network latency. This measures bounded contention, not sustained capacity.
+
+Alembic check and pip check passed. A transactional schema rehearsal on smartcommerce_test migrated an archived item with a duplicate product name, verified row digests and distinct SKUs, then rolled back. Cache tests used a memory double and a real Redis client connection refusal on loopback. No live Redis performance claim. Production-like queue saturation was not measured. Current pool defaults remain unchanged apart from a bounded 10s acquisition timeout.
+
+
+### Phase 10 complete
+
+After all checks passed, applied the separately approved migration to neondb. Confirmed current_database() and the starting revision before DDL. Transactional comparison and post-commit verification preserved original values in all six tables. Revision 10c0a1010001 has 23 active products with distinct SKUs, 585 units and three original Wireless Mouse records. Two orders, four lines, two users, 30 inventory logs and two request keys preserved. Older order names reflect the migration date. No automated test or benchmark ran on development.
+
+| Service page | Baseline SQL | Final SQL | Baseline median | Final median | Reduction |
+|---|---:|---:|---:|---:|---:|
+| Customer orders | 12 | 2 | 1640.2 ms | 229.9 ms | 86.0% |
+| Catalogue by category | 2 | 1 | 203.1 ms | 105.0 ms | 48.3% |
+
+Final uncached reads in ms (seven observations after warmup):
+- Orders 382.8, 229.9, 204.2, 206.1, 472.1, 140.6, 310.6.
+- Catalogue 204.2, 99.1, 105.0, 98.7, 178.7, 128.2, 102.8.
+
+These small service-level runs include database network round trips. They do not isolate the effect of any individual index. Case-insensitive substring search and large offset pages may still need work at scale. Redis remains optional and rate limits are per process. See API_DOCUMENTATION.md for all Phase 10 contracts and configuration.
+
+### Current verification commands (supersede Phase 9 browser ports)
+
+Use a separate PowerShell terminal from the repository root. Browser tests now use dedicated loopback ports 15173 and 18000 and write captures under ignored frontend/dist/browser. Test configuration is process-local.
+
+~~~powershell
+Set-Location frontend
+npm.cmd run lint
+npm.cmd run build
+$env:VITE_API_URL = 'http://127.0.0.1:18000/api/v1'
+npm.cmd run build -- --outDir dist/test
+Set-Location ../backend
+$env:APP_ENV = 'test'
+.\venv\Scripts\python.exe -m alembic upgrade head
+.\venv\Scripts\python.exe -m alembic check
+.\venv\Scripts\python.exe -m scripts.benchmark
+.\venv\Scripts\python.exe -m pytest --cov=app --tb=no
+.\venv\Scripts\python.exe -m pytest tests/browser.py --tb=no
+~~~
+
+Manual review on test data: search the catalogue by SKU and compare the details view. Change a price before checkout and review the updated cart. Rename a purchased test product and find the original name in order history. Verify the scoped customer results and admin search. Reopen a cancelled order and confirm stock was restored once.
+
+Phase 11 has not started.
+
+## Phase 11 baseline and 11.1
+Both database revisions were 10c0a1010001. Fingerprinted development tables in a read-only transaction. Phase 10 rerun passed 17 tests in 148.40s at 94% coverage, product service 76%. Order and catalogue medians 188.1 and 70.5 ms (2 and 1 queries). Added API regression tests for auth claims, duplicate registration, product CRUD and history, invalid stock, failure rollback, headers, rate limiting and CORS. Reproduced raw rejected password echo locally. Filtered validation errors to field, type and message. Added response protections and Starlette's preferred HTTPX2 test transport.
+
+11.1 verification passed 11 new cases in 39.43s. Product-service coverage was 54/55 statements (98%) and the previous HTTPX transport warning disappeared. Added 14 React cases with Axios adapter isolation, including session expiry, role guards, cart persistence, order key replay, inventory and admin UI.
+
+### 11.2
+14/14 React tests passed. V8 coverage 76.13% statements and 77.66% branches. The initial dashboard case timed out loading the chart library in jsdom. Isolated the renderer in component tests and left real chart rendering to Playwright. Expanded the browser harness for three engines, tablet layout, keyboard focus, retry after catalogue network loss, double submission and status rejection.
+
+### 11.3 Browser verification
+Three production-preview journeys passed in 127.82s with Chrome, Firefox and WebKit on Windows. Each checked keyboard focus, desktop, tablet and mobile overflow, catalogue failure recovery, double-click suppression, lost response replay, stock, order tracking, admin workflow, invalid transitions and authorization. Each browser had its own temporary records. New screenshots under ignored frontend/dist/browser.
+
+### 11.4 Security
+Reviewed local code and isolated tests against OWASP guidance. Removed raw validation inputs, rejected extra registration fields, added API no-store and anti-framing protections and confirmed redacted request events. No external targets tested. Detailed findings in docs/qa/security.md.
+
+### 11.5 Database
+Disposable Windows PostgreSQL 17 passed fresh init, upgrade, snapshot backfill, uniqueness, constraints, savepoint rollback, downgrade and reinitialization. First guard rejected a CIDR-formatted server IP. Normalized with PostgreSQL host() and retained server, name and directory checks. Only the new disposable cluster was downgraded and cleaned up. No persistent database downgrade.
+
+### 11.6 Quality
+Added pinned HTTPX2 test transport and QA tools. Fixed Ruff exception chaining and strict zip findings. Verified no known advisories through pip-audit and npm audit. Retain HTTPX for existing consumers. Added focus styling, chart data alternatives and local frontend response headers. Final verification follows.
+
+### 11.7 Final QA | 12 December 2026
+45 collected, 45 passed, zero failed and zero skipped. Backend 28/28 in 152.20s, statements 846/876 (96.58%), product service 100%. React 14/14 in 3.49s, 76.20% statements. Chrome, Firefox and WebKit 3/3 in 44.01s on a new disposable cluster. Separate fresh init and downgrade check passed. No leftover disposable browser rows. Original test rows and development fingerprints matched. Production build 379ms. Final benchmark medians 145.5ms orders and 65.6ms catalogue with unchanged query counts. See [TESTING.md](TESTING.md) and the seven reports in docs/qa.
+
+Phase 11 file inventory relative to the existing Phase 10 working tree:
+- New backend requirements-qa.txt, ruff.toml, tests/test_qa.py and scripts/verify_disposable.py. Updated requirements.txt, app/main.py, app/traffic.py, app/dependencies.py, app/models/__init__.py, app/schemas/user.py, app/services/auth_service.py, migrations/env.py, scripts/benchmark.py, tests/browser.py and tests/test_phase10.py.
+- New frontend tests/app.test.jsx and vitest.config.js. Updated frontend package.json, package-lock.json, tests/browser.mjs, src/admin/Dashboard.jsx, src/index.css and vite.config.js.
+- Created TESTING.md and docs/qa reports and updated PROJECT_PROGRESS.md. Coverage HTML and JSON, browser screenshots and JUnit XML live in ignored report directories.
+
+No environment file changes, development migrations, deployment or push. Phase 12 has not started.
+
+## Phase 12 | Docker and CI | 12 December 2026
+
+Local implementation on feature/complete-smartcommerce. Added backend and frontend Dockerfiles with restricted build contexts and non-root runtime users. The default Compose file runs PostgreSQL 17, one-shot Alembic migration, FastAPI and a same-origin Nginx SPA proxy. Only the web port binds to loopback. The Redis override adds an optional private bounded cache. No development data or secrets are copied.
+
+Created compose.yaml, compose.redis.yaml, .env.compose.example, backend/.env.example, backend/.env.test.example, frontend/.env.example, Dockerfile and .dockerignore in both application directories, frontend/nginx.conf, scripts/init_compose.py, scripts/check_stack.py, .github/workflows/ci.yml and DOCKER.md. Updated .gitignore, backend/tests/conftest.py, backend/scripts/verify_disposable.py, TESTING.md and this file. Earlier Phase 10 and 11 working-tree changes remain in place.
+
+The application workflow job uses a new PostgreSQL smartcommerce_test on runner loopback, generated secrets, Python lint and package audit, Alembic, a 90% backend gate, frontend lint, audit, Vitest, builds and three browser runs. The container job uses its own ephemeral test database and checks proxy routes, Redis key population and fallback after stopping Redis. No workflow publishes or deploys.
+
+### Verification
+
+- Compose v5.8.1 config passed both base and Redis configurations. Checked the service graph, loopback port exposure, database target and required credentials. The initializer refused to overwrite its temporary example. No actual .env.compose was created in the project.
+- Hadolint 2.16.1, actionlint 1.7.12, Ruff and Oxlint passed. Linux Python 3.14 binary dependency resolution passed a pip dry run. Native frontend build with VITE_API_URL=/api/v1 passed in 400 ms. React tests passed 14/14 at 76.20% statements.
+- A fast backend run exposed cross-test rate limiting (17 passed, 2 failed, 9 setup errors). Requests from unrelated tests had shared one simulated address. Isolated the client identity per test without changing production limits. Same-client rate-limit tests remain active.
+- Backend rerun on smartcommerce_test passed 28/28 in 139.56s at 96.58%. Fresh Windows PostgreSQL rehearsal passed the same 28 cases in 8.69s and 3/3 browser journeys in 43.51s. No duplicate counting across repeated runs. All 45 distinct tests passed. Fresh initialization, downgrade, re-upgrade and zero leftover rows in all six tables verified only on the disposable cluster.
+- No Docker Engine, Docker Desktop, Podman or installed WSL distribution was available. Image builds, runtime Nginx proxy and Redis smoke checks await a Linux container engine. The hosted workflow was linted but has not executed. No system virtualization settings changed.
+
+See [DOCKER.md](DOCKER.md) for PowerShell commands and manual smoke verification and [TESTING.md](TESTING.md) for test reproduction. No environment files overwritten, no development migrations, push or deployment. Stopped before Phase 13.
+
+## Phase 13 — local deployment preparation, 14 December 2026
+
+Prepared render.yaml, frontend/vercel.json, production environment examples and [deployment instructions](DEPLOYMENT.md). Production requires the isolated smartcommerce_demo database, verified Neon TLS, strong independent signing key, exact HTTPS Vercel origin and a Render HTTPS API base. The API gates startup on the schema revision and exposes separate liveness and readiness endpoints. Optional cache remains off. Added Linux CI health, migration, connectivity and fallback checks. Existing Dockerfiles and Compose configurations retained.
+
+### Browser failure resolved
+
+The manual run had 41 backend passes and three browser failures. Before repair both loopback ports were free and dist contained default and Vercel outputs but no test index. The Vite preview reproduced HTTP 404 with an empty body at the root. The standard build clears dist and the old harness assumed an earlier manual test build survived. Chrome rejected navigation and the other engines waited on an empty page. The exact earlier command that removed the bundle is unknown.
+
+backend/tests/browser.py now builds dist/test once per module with an explicit loopback API. frontend/tests/browser.mjs checks root HTML, HTTP status, readiness and test CORS and reports browser errors and failed request paths. CI delegates the build to pytest. No timeouts relaxed, browser skips or security exceptions. The same Python 3.15.3 and Node v27.0.0-alpha.0.3.0 now pass locally.
+
+| Local check | Result |
+|---|---|
+| Backend pytest | 41/41 in 10.84 s, 96.30% statements, 90% gate passed |
+| Vitest | 14/14 in 26.42 s, 76.20% statements, 77.30% branches |
+| Chrome, Firefox, WebKit | 3/3 in 62.56 s, including initial fresh test build |
+| Disposable smartcommerce_test | Fresh install, backfill, history, uniqueness, constraints, savepoints, downgrade, re-upgrade, schema drift and fixture cleanup passed |
+| Vite | Default 441 ms, Vercel 389 ms. Missing, HTTP and query-bearing API values rejected |
+| Provider configuration | Both instances passed direct JSON Schema validation. Vercel schema self-validation separately failed on an unrelated queue definition. Local Chrome simulation in frontend/tests/vercel.mjs passed with intercepted traffic. Mocked production startup, failure gate, HSTS, docs suppression and probes passed |
+| Lint and audits | Ruff, Oxlint, pip check, pip-audit and npm audit passed with zero known dependency advisories reported |
+| Containers and CI | Hadolint, both Compose config checks and actionlint passed. GitHub API returned matching release SHAs for checkout v7.0.1, setup-python v7.1.0, setup-node v7.2.0 and upload-artifact v7.0.2 |
+
+58 distinct regression cases passed. The extra configuration simulations are separate. No hosted CI, Docker runtime, live Redis or hosted platform verification yet. Windows unchanged. Production creation, migration and deployment await approval. No provider resources activated, no cloud database or credential edits, no Git push. Published free quotas are documented in DEPLOYMENT.md. Account headroom remains unverified.
+
+## Phase 14 — local portfolio handoff
+
+Added [README](README.md), [architecture](ARCHITECTURE.md), AGENTS.md and Chrome captures of synthetic storefront and dashboard journeys. Updated TESTING.md, DOCKER.md and API_DOCUMENTATION.md. Diagrams cover the planned demo, local Compose, relational schema and checkout. Prior service measurements are labeled separately from hosted performance.
+
+On feature/complete-smartcommerce the index is empty. Existing work remains unstaged. Reviewed tracked and untracked filenames, common credential patterns in working text and all four reachable Git commits including messages. Matches were templates, variable references and synthetic test data. Confirmed ignore rules for real dotenv files, virtual environments, dependencies, dist, coverage, temporary PostgreSQL data and logs. This heuristic review cannot rule out arbitrary secrets or sensitive image content. Review the exact staged snapshot and screenshots again before approving publication.
+
+### Pre-commit review
+
+Reviewed the proposed 85-file change using a temporary index and separate object directory under the ignored backend venv. Corrected an extra blank line in backend/tests/test_phase10.py. Ruff and the complete candidate whitespace check passed. Reviewed all six screenshot previews, including the two new binary files. No apparent personal credentials in those previews, excluded paths in the 164-file snapshot or common provider token signatures in the patch. The real index remains empty. Repeat checks if the proposed content changes. No commit, push or deployment.

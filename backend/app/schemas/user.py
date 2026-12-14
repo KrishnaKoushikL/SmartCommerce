@@ -9,6 +9,7 @@ from pydantic import (
 
 
 class UserCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
     name: str = Field(
         min_length=2,

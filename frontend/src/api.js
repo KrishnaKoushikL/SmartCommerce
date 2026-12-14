@@ -2,7 +2,7 @@ import axios from "axios";
 import { useState, useEffect } from "react";
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1",
-  timeout: 30000,
+  timeout: import.meta.env.MODE === "vercel" ? 90000 : 30000,
 });
 export function message(e) {
   const d = e.response?.data?.detail;

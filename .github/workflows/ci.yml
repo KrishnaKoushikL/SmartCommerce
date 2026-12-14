@@ -1,0 +1,137 @@
+name: SmartCommerce CI
+on:
+  pull_request:
+  push:
+    branches: [main, feature/complete-smartcommerce]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  application:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      APP_ENV: test
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install and check Python dependencies
+        working-directory: backend
+        run: |
+          python -m venv venv
+          source venv/bin/activate
+          echo "$PWD/venv/bin" >> "$GITHUB_PATH"
+          python -m pip install -r requirements-qa.txt
+          python -m pip check
+          python -m pip_audit --local --progress-spinner off
+          ruff check app tests scripts migrations/env.py
+          ruff check --config ruff.toml ../scripts
+      - name: Frontend quality gates
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm audit --audit-level=low
+          npm run lint
+          npm run test:coverage
+          npm run build
+          VITE_API_URL=https://example.onrender.com/api/v1 npm run build -- --mode vercel --outDir dist/vercel-check
+          node tests/vercel.mjs
+      - name: Start isolated PostgreSQL
+        working-directory: backend
+        run: |
+          set -euo pipefail
+          umask 077
+          set -C
+          export POSTGRES_PASSWORD
+          POSTGRES_PASSWORD=$(openssl rand -hex 32)
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          docker run -d --name qa-postgres --env POSTGRES_PASSWORD \
+            -e POSTGRES_DB=smartcommerce_test -p 127.0.0.1:15432:5432 postgres:17-alpine
+          for attempt in {1..30}; do
+            if docker exec qa-postgres pg_isready -h 127.0.0.1 -U postgres -d smartcommerce_test; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec qa-postgres pg_isready -h 127.0.0.1 -U postgres -d smartcommerce_test
+          {
+            printf 'DATABASE_URL=postgresql+psycopg://postgres:%s@127.0.0.1:15432/smartcommerce_test\n' "$POSTGRES_PASSWORD"
+            printf 'SECRET_KEY=%s\n' "$(openssl rand -hex 32)"
+          } > .env.test
+      - name: Migrate and test the disposable database
+        working-directory: backend
+        run: |
+          python -m alembic upgrade head
+          python -m alembic check
+          python -m pytest --tb=no --cov=app --cov-report=term-missing --cov-report=html:htmlcov/backend --cov-fail-under=90 --junitxml=htmlcov/backend.xml
+      - name: Browser workflows
+        run: |
+          cd frontend
+          ./node_modules/.bin/playwright-core install --with-deps firefox webkit
+          cd ../backend
+          python -m pytest tests/browser.py --tb=no --junitxml=htmlcov/e2e.xml
+      - name: Retain test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-reports
+          retention-days: 7
+          path: |
+            backend/htmlcov/
+            frontend/coverage/
+            frontend/dist/browser/
+
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SC_DB_NAME: smartcommerce_test
+      COMPOSE_PROJECT_NAME: smoke-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check Docker builds and optional Redis
+        run: |
+          set -euo pipefail
+          export SC_DB_PASSWORD SC_SECRET_KEY
+          SC_DB_PASSWORD=$(openssl rand -hex 32)
+          SC_SECRET_KEY=$(openssl rand -hex 32)
+          echo "::add-mask::$SC_DB_PASSWORD"
+          echo "::add-mask::$SC_SECRET_KEY"
+          stack=(docker compose -f compose.yaml -f compose.redis.yaml)
+          trap '"${stack[@]}" down --volumes' EXIT
+          docker compose config --quiet
+          "${stack[@]}" config --quiet
+          "${stack[@]}" build api migrate web
+          "${stack[@]}" up -d --no-build --wait --wait-timeout 180
+          for service in db redis api web; do
+            id=$("${stack[@]}" ps -q "$service")
+            test "$(docker inspect --format '{{.State.Health.Status}}' "$id")" = healthy
+            echo "$service is healthy"
+          done
+          migration=$("${stack[@]}" ps --all --quiet migrate)
+          test "$(docker inspect --format '{{.State.Status}}:{{.State.ExitCode}}' "$migration")" = exited:0
+          "${stack[@]}" exec -T api python -m alembic check
+          python scripts/check_stack.py
+          "${stack[@]}" exec -T redis redis-cli --scan --pattern 'smartcommerce:*:products:*' | grep 'products:'
+          "${stack[@]}" stop redis
+          python scripts/check_stack.py

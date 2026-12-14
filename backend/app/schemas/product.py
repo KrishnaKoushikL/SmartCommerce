@@ -89,6 +89,7 @@ class ProductResponse(BaseModel):
 
     id: int
     name: str
+    sku: str
     description: str | None
     category: str
     price: Decimal

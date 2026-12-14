@@ -1,3 +1,4 @@
+from app.repositories.pagination import fetch_page
 from sqlalchemy import select, func, or_
 from sqlalchemy.orm import Session
 
@@ -56,6 +57,7 @@ def get_products(
 
         filters.append(
             or_(
+                Product.sku == search.strip().upper(),
                 Product.name.ilike(search_term),
                 Product.description.ilike(search_term)
             )
@@ -68,24 +70,7 @@ def get_products(
             == category.lower()
         )
 
-    count_statement = (
-        select(func.count(Product.id))
-        .where(*filters)
-    )
-
-    total = db.scalar(count_statement) or 0
-
-    statement = (
-        select(Product)
-        .where(*filters)
-        .order_by(Product.id.desc())
-        .offset((page - 1) * page_size)
-        .limit(page_size)
-    )
-
-    products = db.scalars(statement).all()
-
-    return products, total
+    return fetch_page(db, Product, filters, page, page_size)
 
 
 def update_product(

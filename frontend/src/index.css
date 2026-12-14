@@ -1,4 +1,11 @@
 @import "tailwindcss";
+:focus-visible {
+  outline: 3px solid #1259bb;
+  outline-offset: 3px;
+}
+aside :focus-visible {
+  outline-color: #a1ecdb;
+}
 :root {
   font:
     16px/1.55 system-ui,

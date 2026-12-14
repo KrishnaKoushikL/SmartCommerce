@@ -19,11 +19,11 @@ const origin = "https://example.vercel.app";
 const api = "https://example.onrender.com/api/v1/";
 const browser = await chromium.launch({ channel: "chrome" });
 try {
-  const page = await browser.newPage({ serviceWorkers: "block" });
+  const context = await browser.newContext({ serviceWorkers: "block" });
   const errors = [];
-  page.on("pageerror", (e) => errors.push(e.name));
-  page.on("requestfailed", (r) => errors.push(new URL(r.url()).pathname));
-  await page.route("**/*", (route) => {
+  context.on("weberror", (e) => errors.push(e.error().name));
+  context.on("requestfailed", (r) => errors.push(new URL(r.url()).pathname));
+  await context.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.href.startsWith(api))
       return route.fulfill({
@@ -39,13 +39,26 @@ try {
         : "dist/vercel-check" + config.rewrites[0].destination,
     });
   });
+  const page = await context.newPage();
   const response = page.waitForResponse((r) =>
     r.url().startsWith(api + "products"),
   );
   await page.goto(origin + "/");
   assert.equal((await response).status(), 200);
-  await page.goto(origin + "/admin");
-  await page.getByText("Admin sign in", { exact: true }).first().waitFor();
+  await page.getByText("No products found. Try another search.").waitFor();
+  assert.equal(
+    await page.evaluate(async () => {
+      const icon = new Image();
+      icon.src = document.querySelector('link[rel="icon"]').href;
+      await icon.decode();
+      return icon.naturalWidth > 0;
+    }),
+    true,
+  );
+  // Keep the storefront open so navigation cannot cancel Chrome's favicon request.
+  const admin = await context.newPage();
+  await admin.goto(origin + "/admin");
+  await admin.getByText("Admin sign in", { exact: true }).first().waitFor();
   assert.deepEqual(errors, []);
   console.log("Local Vercel simulation passed");
 } finally {

@@ -269,3 +269,5 @@ Released main revision 79f653c to the [Vercel storefront](https://smartcommerce-
 - Completed the bounded [hosted checks](TESTING.md), including customer checkout replay, cancellation, stock restoration, administrator analytics, restocking and archiving an isolated item. Added live desktop and mobile storefront captures. Earlier service benchmarks remain controlled test measurements.
 
 The deployment uses the owner-confirmed free plans. No paid add-ons, paid trials or payment methods were activated during setup. See [operations and recovery](DEPLOYMENT.md) for quota checks and redeployment.
+
+The [portfolio CI run](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49229371930) passed container verification but reported a failed favicon request in the local Vercel simulation. The browser check now leaves the homepage open, confirms the catalogue response rendered and the favicon decoded, and opens the admin deep link in a second tab. Both tabs report failures to the same assertion. Five consecutive local runs passed. The deployed application code is unchanged.

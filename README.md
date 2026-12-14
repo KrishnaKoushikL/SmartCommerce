@@ -1,8 +1,10 @@
 # SmartCommerce
 
-A full-stack demonstration storefront with inventory management and an administrator console. Checkout records a simulated order without taking payment. [GitHub Actions](https://github.com/KrishnaKoushikL/SmartCommerce/actions/workflows/ci.yml) verifies the application and Docker stack on Ubuntu. Public application hosting is pending.
+[Open the live store](https://smartcommerce-krishnakoushikl.vercel.app) ? [Catalogue API](https://smartcommerce-api-1fm2.onrender.com/api/v1/products) ? [API health](https://smartcommerce-api-1fm2.onrender.com/api/v1/health)
 
-![Desktop catalogue with synthetic products](docs/screenshots/chrome-store.png)
+A full-stack demonstration storefront with inventory management and an administrator console. Checkout records a simulated order without taking payment. [GitHub Actions](https://github.com/KrishnaKoushikL/SmartCommerce/actions/workflows/ci.yml) verifies the application and Docker stack on Ubuntu. The frontend runs on Vercel and the API runs on Render with Neon PostgreSQL. The first catalogue request after inactivity can take about a minute. Use synthetic details and a unique demo password.
+
+![Live desktop storefront with the demonstration catalogue](docs/screenshots/live-store.png)
 
 ## What it does
 
@@ -12,7 +14,7 @@ A full-stack demonstration storefront with inventory management and an administr
 
 ![Admin dashboard after synthetic checkout and fulfillment](docs/screenshots/chrome-dashboard.png)
 
-Both captures come from the local Chrome journey on a disposable database. See also the [mobile storefront](docs/screenshots/mobile.png) and [mobile dashboard](docs/screenshots/admin-mobile.png).
+The desktop storefront above and [mobile storefront](docs/screenshots/live-mobile.png) were captured on the live site. The admin image and [mobile dashboard](docs/screenshots/admin-mobile.png) use local disposable fixtures. See [live verification](TESTING.md) for the tested flows.
 
 ## Run locally
 

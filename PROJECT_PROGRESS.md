@@ -258,3 +258,14 @@ Published the reviewed f1f862d snapshot to [KrishnaKoushikL/SmartCommerce](https
 - GitHub rendered the README and both embedded screenshots in Chrome. All four Mermaid diagrams rendered as SVG in the architecture page. All six screenshot blobs matched local Git objects and the eight root Markdown documents returned rendered headings.
 
 No production database, provider deployment, payment or Windows installation was performed. The next approval gate covers demo provisioning and cloud deployment as described in [DEPLOYMENT.md](DEPLOYMENT.md).
+
+## Public demonstration — 14 December 2026
+
+Released main revision 79f653c to the [Vercel storefront](https://smartcommerce-krishnakoushikl.vercel.app) and [Render backend](https://smartcommerce-api-1fm2.onrender.com/api/v1/health). The public GitHub repository About URL matches the production storefront.
+
+- Created an empty smartcommerce_demo database in the existing Neon Free project. Kept development and automated testing separate. Verified the target and applied migrations through 10c0a1010001 under a dedicated non-login owner. The drift check passed. A restricted runtime login uses verified TLS. Seeded 20 products with distinct SKUs and initial stock entries across five categories. No customer records were copied.
+- Render initially rejected a malformed database setting and later failed its database check. Re-entered the restricted URL and set the certificate bundle explicitly while retaining hostname verification. Both health endpoints passed. Redis remains disabled.
+- Connected GitHub to Vercel after the first build request failed at Git metadata lookup. Deployed the frontend directory from main in Vite production mode using only the public API base as an application variable. Verified the assigned origin, SPA navigation, security headers and CORS.
+- Completed the bounded [hosted checks](TESTING.md), including customer checkout replay, cancellation, stock restoration, administrator analytics, restocking and archiving an isolated item. Added live desktop and mobile storefront captures. Earlier service benchmarks remain controlled test measurements.
+
+The deployment uses the owner-confirmed free plans. No paid add-ons, paid trials or payment methods were activated during setup. See [operations and recovery](DEPLOYMENT.md) for quota checks and redeployment.

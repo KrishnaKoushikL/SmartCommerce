@@ -1,6 +1,6 @@
 # SmartCommerce deployment runbook
 
-[Source code and CI](https://github.com/KrishnaKoushikL/SmartCommerce) are public. There is no live application deployment. Obtain separate approval for a push, cloud creation, database changes and deployment. Importing a repository or applying a Blueprint can start a build immediately. Do not connect a provider before approval.
+[Source code and CI](https://github.com/KrishnaKoushikL/SmartCommerce) are public. The [Vercel storefront](https://smartcommerce-krishnakoushikl.vercel.app) calls the [Render API](https://smartcommerce-api-1fm2.onrender.com/api/v1/products). The demonstration uses the existing Neon Free project with its own database. Redis is disabled. Obtain separate approval for a push, cloud creation, database changes and deployment. Importing a repository or applying a Blueprint can start a build immediately. Do not connect a provider before approval.
 
 ## ₹0 gate
 
@@ -14,7 +14,13 @@ Check plan names, remaining shared allowances, billing controls and restrictions
 | [Neon Free](https://neon.com/pricing) | 100 CU-hours monthly, 1 GB storage and 5 GB egress per project. Check headroom including development and test usage. Allow compute to sleep. |
 | [Upstash Free](https://upstash.com/pricing/redis) | Optional 500,000 commands monthly. Leave disabled initially. Cache requests may issue several commands. |
 
-## Release order after authorization
+## Maintaining the deployed demo
+
+Use the existing services. Do not recreate the database, administrator or sample data for routine releases. Review both CI jobs for the intended main commit and verify remaining free allowances. Render uses manual deployment. For a backend change, deploy the approved revision from the service dashboard. Check [liveness](https://smartcommerce-api-1fm2.onrender.com/api/v1/health) and [database readiness](https://smartcommerce-api-1fm2.onrender.com/api/v1/ready). For a frontend change, explicitly deploy the reviewed main revision in the connected Vercel project. Confirm the production alias after the build. Keep the production URL settings below unchanged unless a hostname moves. Never use production for the regression suite.
+
+The dedicated runtime role has no application table access in the existing development and test databases at the time of the role review. Those databases retain default PUBLIC connection rights. Review grants after schema changes. A separate non-login owner holds the demo schema objects. For future migrations the authorized provisioning login must assume that owner role on the demo connection before executing DDL. The initial migration example below assumes a directly usable authorized owner connection. Never enable login on the owner or grant DDL to the application for convenience.
+
+## Initial release order after authorization
 
 1. Review the exact Git diff, staged files and secret scan. Select the approved release commit on main. Require both jobs in [CI](.github/workflows/ci.yml) to pass on that SHA. Check [Docker verification](DOCKER.md). Record the last good commit, frontend release, backend release and database revision.
 2. Select an available stable lowercase Vercel production hostname. Reserve it without publishing if possible. If the final name changes, correct FRONTEND_ORIGIN on Render before testing. Preview aliases are deliberately excluded.
@@ -31,13 +37,14 @@ See [backend template](backend/.env.production.example) and [frontend template](
 | Variable | Meaning |
 |---|---|
 | APP_ENV, PORT | production and 8000 on Render |
-| FRONTEND_ORIGIN | One exact https://PROJECT.vercel.app origin with lowercase project name and no trailing slash |
+| FRONTEND_ORIGIN | https://smartcommerce-krishnakoushikl.vercel.app without a trailing slash |
+| SSL_CERT_FILE | Render uses /usr/local/lib/python3.14/site-packages/certifi/cacert.pem with verified TLS. Recheck the installed CA path when upgrading Python. |
 | DATABASE_URL | postgresql+psycopg direct Neon endpoint, URL-encoded credentials, database smartcommerce_demo, query sslmode=verify-full&sslrootcert=system&channel_binding=require. Use a current libpq and system CA roots. |
 | SECRET_KEY, ALGORITHM, ACCESS_TOKEN_EXPIRE_MINUTES | Independent randomly generated signing secret of at least 32 characters, HS256 and 30 minutes. Never reuse a test key. |
 | POOL_SIZE, POOL_OVERFLOW, POOL_TIMEOUT | 2 persistent plus 1 extra per process, 5 seconds waiting for a slot. One worker. |
 | AUTH_RPM, API_RPM | Defaults 30 and 240 per peer per process. Proxy clients can share quotas. Never trust arbitrary forwarded headers. |
 | REDIS_URL | Omit. If separately approved use a dedicated rediss URI without query options, never an HTTP REST token. Public catalogue entries expire after 30 seconds. Failures fall back to SQL. Remove the variable and restart if unhealthy. |
-| VITE_API_URL | Only public frontend setting. Use https://SERVICE.onrender.com/api/v1 with the assigned lowercase name and no final slash. Rebuild after changes. |
+| VITE_API_URL | Only public frontend setting. Use https://smartcommerce-api-1fm2.onrender.com/api/v1 without a trailing slash. Rebuild after changes. |
 
 ## Manual migrations on Free
 
@@ -77,7 +84,7 @@ curl.exe -i -X OPTIONS "$api/orders" -H "Origin: $site" -H "Access-Control-Reque
 curl.exe -I "$site/admin"
 ```
 
-Expect healthy, ready, catalogue JSON, exact CORS origin and HTML with CSP, nosniff and frame denial. Verify a foreign origin receives no allow-origin header. Refresh /admin and a product URL in a browser. Check login, cart, a single authorized demo checkout, cancellation and stock restoration. Inspect redacted logs by request ID. GitHub CI checks the application and containers. Live provider acceptance checks remain pending.
+Expect healthy, ready, catalogue JSON, exact CORS origin and HTML with CSP, nosniff and frame denial. Verify a foreign origin receives no allow-origin header. Refresh /admin and a product URL in a browser. Check login, cart, a single authorized demo checkout, cancellation and stock restoration. Inspect redacted logs by request ID. GitHub CI checks the application and containers. See [live acceptance results](TESTING.md).
 
 - Cold start or 503 — wait for wakeup, then inspect TLS, grants and head. Startup refuses an unavailable or stale demo schema. Health is process-only. Avoid polling readiness continuously.
 - Failed browser requests — compare exact origin, compiled API base and CSP. Rebuild for URL changes. For 429 respect Retry-After. For uncertain checkout outcomes reuse the same idempotency key.

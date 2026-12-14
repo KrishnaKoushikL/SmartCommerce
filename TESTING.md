@@ -1,5 +1,21 @@
 # SmartCommerce testing
 
+## Live demo smoke checks — 14 December 2026
+
+Release 79f653c on [Vercel](https://smartcommerce-krishnakoushikl.vercel.app) and [Render](https://smartcommerce-api-1fm2.onrender.com/api/v1/health) used a separate Neon demo database. The following checks were deliberately small. They are separate from the 58 regression cases run against disposable fixtures.
+
+| Area | Observed result |
+|---|---|
+| API and transport | HTTPS liveness and readiness returned 200. The catalogue initially returned 20 products in five categories with 240 units. HSTS was present. |
+| Browser access | The Vercel origin passed preflight with authorization and idempotency headers. A foreign origin received 400 without an allow-origin header. Anonymous admin access returned 401, a customer received 403, disabled API docs returned 404 and an invalid page size returned 422. |
+| Storefront | Chrome rendered desktop and mobile views, loaded product images and displayed the no-payments notice. CSP, frame denial and nosniff were present. Pagination, search by name, category filtering and direct refresh on a product and a paged listing worked. |
+| Customer | A synthetic customer registered, retained the cart across refresh, checked out and signed in again. Replaying the same request key returned the same order. The selected SKU went from 12 to 11 units. Cancellation restored it to 12 and the order history showed one cancelled order for that shopper. |
+| Administrator | Private sign-in and profile calls returned 200. The dashboard loaded analytics and recent orders. Creating one synthetic product returned 201. Restocking from two to three units succeeded. The item was archived and its initial stock and restock entries were visible in the filtered audit view. |
+
+The public JavaScript entry bundle contained the intended HTTPS API base. A pattern check found no database URLs, Neon hostnames, JWT signing configuration or private key markers in that bundle. Vercel returned the SPA shell for /shop, /orders/1 and /admin/login.
+
+No load or concurrency tests ran on the live service. Synthetic history remains in the demo. Other visitors can change live totals. For reproducible measurements use the isolated test setup below.
+
 ## Latest local run — 14 December 2026
 
 On Windows with Python 3.15.3 and Node v27.0.0-alpha.0.3.0 the disposable backend passed 41/41 in 10.84 s at 96.30% statement coverage. Chrome, Firefox and WebKit passed 3/3 in 62.56 s. Vitest passed 14/14 in 26.42 s at 76.20% statement coverage. No cases skipped. The separate simulated Vercel smoke check passed. The [Ubuntu run](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49217194606) used Python 3.14 and Node 24. It passed 41 backend tests in 5.60 s, 14 component tests and all three browser journeys in 45.41 s for the browser suite. Coverage matched the local run. Sequential browser servers enable SO_REUSEADDR on POSIX to rebind after TCP shutdown while retaining the fixed loopback port. For a fresh setup copy backend/.env.test.example to backend/.env.test only if missing and supply an independent test secret and smartcommerce_test URL.

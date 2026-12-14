@@ -1,6 +1,6 @@
 # SmartCommerce local containers and CI
 
-**Runtime pending.** Windows has no Linux engine. No local image or hosted job has run successfully yet. After push approval, require a green Ubuntu containers job for the reviewed commit. It builds api, migrate and web, waits for PostgreSQL, Redis, FastAPI and Nginx health, checks the migration exit code and Alembic drift, exercises HTML, SPA, liveness, readiness, products and access control through Nginx, confirms Redis population, then repeats smoke checks with Redis stopped. Its exit trap removes only runner project volumes. Record the run URL and commit before marking Linux runtime verified. Local Windows execution remains separate.
+**Linux runtime verified.** The [Ubuntu container job](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49217194606) passed for cbc65a6. It builds api, migrate and web, waits for PostgreSQL, Redis, FastAPI and Nginx health, checks the migration exit code and Alembic drift, exercises HTML, SPA, liveness, readiness, products and access control through Nginx, confirms Redis population, then repeats smoke checks with Redis stopped. Its exit trap removes only runner project volumes. Windows runtime verification remains pending because there is no local Linux engine.
 
 ## Start on Windows
 
@@ -55,7 +55,7 @@ Build contexts allow only the required files. Migration scripts and the interact
 - The application job creates its own virtual environment, runs Ruff and dependency audits, then runs frontend lint, coverage and build checks. It creates a fresh PostgreSQL 17 container bound to runner loopback. A new runner-only backend/.env.test supplies a random password and signing key. The job runs migrations, checks schema drift, enforces 90% backend coverage and runs the three browser workflows. It retains test reports for seven days.
 - The container job creates a run-specific Compose project and uses smartcommerce_test. It checks both configurations, builds the Redis-enabled stack, verifies routing, authentication and cache population, stops Redis and repeats the smoke test. Its exit trap removes only that ephemeral CI project and its volume.
 
-The workflow runs only once available on GitHub. No remote run is implied by local lint results. Review the repository's included Actions allowance before enabling hosted execution.
+Use the [workflow history](https://github.com/KrishnaKoushikL/SmartCommerce/actions/workflows/ci.yml) to verify both jobs for the release SHA. This workflow does not publish images or deploy services.
 
 ## Verification boundaries
 

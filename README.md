@@ -1,6 +1,6 @@
 # SmartCommerce
 
-A full-stack demonstration storefront with inventory management and an administrator console. Checkout records a simulated order without taking payment. The application is prepared locally for a personal demo. Hosted CI and deployment remain pending.
+A full-stack demonstration storefront with inventory management and an administrator console. Checkout records a simulated order without taking payment. [GitHub Actions](https://github.com/KrishnaKoushikL/SmartCommerce/actions/workflows/ci.yml) verifies the application and Docker stack on Ubuntu. Public application hosting is pending.
 
 ![Desktop catalogue with synthetic products](docs/screenshots/chrome-store.png)
 

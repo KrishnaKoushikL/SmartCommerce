@@ -1,6 +1,6 @@
 # SmartCommerce deployment runbook
 
-Local preparation only, 14 December 2026. No public URL exists in this handoff. Obtain separate approval for a push, cloud creation, database changes and deployment. Importing a repository or applying a Blueprint can start a build immediately. Do not connect a provider before approval.
+[Source code and CI](https://github.com/KrishnaKoushikL/SmartCommerce) are public. There is no live application deployment. Obtain separate approval for a push, cloud creation, database changes and deployment. Importing a repository or applying a Blueprint can start a build immediately. Do not connect a provider before approval.
 
 ## ₹0 gate
 
@@ -8,7 +8,7 @@ Check plan names, remaining shared allowances, billing controls and restrictions
 
 | Provider | Published allowance and operating rule |
 |---|---|
-| [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | Standard public repository runners are free. Check private repository credits and artifact storage first. Require blocked overages and use standard Ubuntu only. Keep the repository private unless publication is separately approved. |
+| [GitHub Actions](https://docs.github.com/en/billing/concepts/product-billing/github-actions) | Standard public repository runners are free. Check private repository credits and artifact storage first. Require blocked overages and use standard Ubuntu only. Only reviewed source and synthetic test data belong in this public repository. |
 | [Vercel Hobby](https://vercel.com/docs/plans/hobby) | Free personal, noncommercial use under the [terms](https://vercel.com/legal/terms). Use the included domain and standard build. Pause at limits. No commercial checkout. |
 | [Render Free](https://render.com/docs/free) | 750 instance hours per workspace per month. A web service sleeps after 15 idle minutes and may take about a minute to wake. Use one service, no disk, no keepalive jobs and no payment method. Bandwidth or build limits can suspend service or builds. |
 | [Neon Free](https://neon.com/pricing) | 100 CU-hours monthly, 1 GB storage and 5 GB egress per project. Check headroom including development and test usage. Allow compute to sleep. |
@@ -16,7 +16,7 @@ Check plan names, remaining shared allowances, billing controls and restrictions
 
 ## Release order after authorization
 
-1. Review the exact Git diff, staged files and secret scan. Push only the approved commit on feature/complete-smartcommerce. Require both jobs in [CI](.github/workflows/ci.yml) to pass on that SHA. Check [Docker verification](DOCKER.md). Record the last good commit, frontend release, backend release and database revision.
+1. Review the exact Git diff, staged files and secret scan. Select the approved release commit on main. Require both jobs in [CI](.github/workflows/ci.yml) to pass on that SHA. Check [Docker verification](DOCKER.md). Record the last good commit, frontend release, backend release and database revision.
 2. Select an available stable lowercase Vercel production hostname. Reserve it without publishing if possible. If the final name changes, correct FRONTEND_ORIGIN on Render before testing. Preview aliases are deliberately excluded.
 3. After database approval, create an **empty** smartcommerce_demo database in the intended Neon Free project. Never clone customer data. Keep neondb for development and smartcommerce_test for tests. Use a dedicated migration owner and a separate runtime login with only connect, schema usage, application table DML, sequence usage and read access to alembic_version. Verify neither login can access unrelated databases. If role isolation cannot be enforced, stop and request a separate approved Free project. Check the exact dashboard project and endpoint before supplying a URL. Never run the development catalogue seeder here.
 4. Run the migration procedure below from the reviewed checkout. Grant runtime privileges on the new tables. Test readiness before opening traffic.
@@ -77,7 +77,7 @@ curl.exe -i -X OPTIONS "$api/orders" -H "Origin: $site" -H "Access-Control-Reque
 curl.exe -I "$site/admin"
 ```
 
-Expect healthy, ready, catalogue JSON, exact CORS origin and HTML with CSP, nosniff and frame denial. Verify a foreign origin receives no allow-origin header. Refresh /admin and a product URL in a browser. Check login, cart, a single authorized demo checkout, cancellation and stock restoration. Inspect redacted logs by request ID. No hosted checks have run.
+Expect healthy, ready, catalogue JSON, exact CORS origin and HTML with CSP, nosniff and frame denial. Verify a foreign origin receives no allow-origin header. Refresh /admin and a product URL in a browser. Check login, cart, a single authorized demo checkout, cancellation and stock restoration. Inspect redacted logs by request ID. GitHub CI checks the application and containers. Live provider acceptance checks remain pending.
 
 - Cold start or 503 — wait for wakeup, then inspect TLS, grants and head. Startup refuses an unavailable or stale demo schema. Health is process-only. Avoid polling readiness continuously.
 - Failed browser requests — compare exact origin, compiled API base and CSP. Rebuild for URL changes. For 429 respect Retry-After. For uncertain checkout outcomes reuse the same idempotency key.

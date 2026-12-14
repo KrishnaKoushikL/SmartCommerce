@@ -2,7 +2,7 @@
 
 ## Latest local run — 14 December 2026
 
-On Windows with Python 3.15.3 and Node v27.0.0-alpha.0.3.0 the disposable backend passed 41/41 in 10.84 s at 96.30% statement coverage. Chrome, Firefox and WebKit passed 3/3 in 62.56 s. Vitest passed 14/14 in 26.42 s at 76.20% statement coverage. No cases skipped. The separate simulated Vercel smoke check passed. CI uses Python 3.14 and Node 24 and has yet to run. For a fresh setup copy backend/.env.test.example to backend/.env.test only if missing and supply an independent test secret and smartcommerce_test URL.
+On Windows with Python 3.15.3 and Node v27.0.0-alpha.0.3.0 the disposable backend passed 41/41 in 10.84 s at 96.30% statement coverage. Chrome, Firefox and WebKit passed 3/3 in 62.56 s. Vitest passed 14/14 in 26.42 s at 76.20% statement coverage. No cases skipped. The separate simulated Vercel smoke check passed. The [Ubuntu run](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49217194606) used Python 3.14 and Node 24. It passed 41 backend tests in 5.60 s, 14 component tests and all three browser journeys in 45.41 s for the browser suite. Coverage matched the local run. Sequential browser servers enable SO_REUSEADDR on POSIX to rebind after TCP shutdown while retaining the fixed loopback port. For a fresh setup copy backend/.env.test.example to backend/.env.test only if missing and supply an independent test secret and smartcommerce_test URL.
 
 ## Phase 12 additions
 

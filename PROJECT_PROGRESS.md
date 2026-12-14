@@ -246,3 +246,15 @@ On feature/complete-smartcommerce the index is empty. Existing work remains unst
 ### Pre-commit review
 
 Reviewed the proposed 85-file change using a temporary index and separate object directory under the ignored backend venv. Corrected an extra blank line in backend/tests/test_phase10.py. Ruff and the complete candidate whitespace check passed. Reviewed all six screenshot previews, including the two new binary files. No apparent personal credentials in those previews, excluded paths in the 164-file snapshot or common provider token signatures in the patch. The real index remains empty. Repeat checks if the proposed content changes. No commit, push or deployment.
+
+## GitHub publication and hosted verification
+
+Published the reviewed f1f862d snapshot to [KrishnaKoushikL/SmartCommerce](https://github.com/KrishnaKoushikL/SmartCommerce) after checking the public owner, empty remote, clean local tree, matching tree hash and sensitive-file patterns across history. No live credentials were identified by those checks.
+
+- [Initial feature run](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49216868365) passed the container job. Chrome passed, then Linux refused the next two binds to port 18000 with errno 98. Commit cbc65a6 enables SO_REUSEADDR before binding the POSIX test socket. The loopback address, fixed port, timeouts, assertions and browser matrix are unchanged.
+- [Feature rerun](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49217194606) passed both Ubuntu jobs at cbc65a6. Logs confirm 41 backend cases in 5.60 s with 96.30% statement coverage, 14 frontend cases with 76.20%, and Chrome, Firefox and WebKit in 45.41 s. Python and npm audits reported no known vulnerabilities.
+- Fast-forwarded main from bf4c4ca to cbc65a6 and pushed without rewriting history. The [main workflow](https://github.com/KrishnaKoushikL/SmartCommerce/actions/runs/49217661338) passed both jobs. GitHub and remote HEAD now default to main.
+- Linux built the API, migration and web images. PostgreSQL initialization, migration exit status, schema drift, service health, Nginx deep links, readiness, catalogue and unauthorized admin checks passed. Runner logs showed Redis catalogue keys and a second successful smoke test after Redis stopped. Local Windows container execution remains pending.
+- GitHub rendered the README and both embedded screenshots in Chrome. All four Mermaid diagrams rendered as SVG in the architecture page. All six screenshot blobs matched local Git objects and the eight root Markdown documents returned rendered headings.
+
+No production database, provider deployment, payment or Windows installation was performed. The next approval gate covers demo provisioning and cloud deployment as described in [DEPLOYMENT.md](DEPLOYMENT.md).
